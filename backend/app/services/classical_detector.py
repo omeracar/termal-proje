@@ -14,6 +14,9 @@ Kullanılan teknikler (hepsi klasik):
   7. Yan yana kişileri ayırma : dikey izdüşüm profili
   8. Parça birleştirme        : üst üste duran baş/gövde/bacak parçalarını tek adayda toplama
   9. Arayüz grafiği eleme     : renk skalası, metin ve simge gibi saf siyah+beyaz bölgeler
+ 10. Kararlılık seçimi (MSER benzeri): eşik/kapama yapılandırmaları boyunca tekrar eden kutular
+     kümelenir; kutu = küme ortancası, skor = geometri skoru + kararlılık (destek)
+ 11. Kutu payı                : sıcak çekirdek kutusu tüm gövdeye (soğuk uzuvlar) yaklaştırılır
 
 Bilinen sınırlar (bkz. README): hayvanlar, sıcak nesneler ve yoğun kalabalıklar ayırt edilemez;
 parametreler az sayıda görüntüde ayarlanmıştır ve etiketli veriyle doğrulanmalıdır.
@@ -41,10 +44,10 @@ PARAMS = {
     "max_extent": 0.88,        # tam dikdörtgen (renk skalası, arayüz kutuları) insan değildir
     "min_area": 60,            # piksel
     "split_aspect": 1.8,       # bundan "tombul" kutular birden çok kişi olabilir -> ayırmayı dene
-    "n_levels": 8,             # çok seviyeli eşikleme: kaç farklı eşik denenecek
+    "n_levels": 12,            # çok seviyeli eşikleme: kaç farklı eşik denenecek
     "level_span": 3.5,         # en yüksek eşik = en düşük eşik * bu çarpan
     "contain_thr": 0.6,        # küçük kutunun bu oranı büyük kutunun içindeyse tekrar sayılır
-    "close_ratios": (0.04, 0.12),  # dikey kapama boyları (görüntü yüksekliği oranı)
+    "close_ratios": (0.03, 0.07, 0.12),  # dikey kapama boyları (görüntü yüksekliği oranı)
     "height_ref": 0.17,        # skor: bu yükseklik oranında tam puan (parça/küçük kutuları geri plana atar)
     "w_aspect": 0.25, "w_extent": 0.10, "w_contrast": 0.20, "w_height": 0.20, "w_ring": 0.25,
     "min_score": 0.85,         # bu skorun altındaki adaylar insan sayılmaz
@@ -53,8 +56,22 @@ PARAMS = {
     "border_strip": 0.06,      # üst/alt şerit: zaman damgası, simge gibi arayüz öğeleri
     "merge_xoverlap": 0.3,     # üst üste duran parçaların yatay örtüşme oranı
     "merge_gap": 0.4,          # parçalar arası dikey boşluk (yükseklik oranı)
-    "merge_max_width": 1.6,    # birleşik kutu, en geniş parçanın bu katından geniş olamaz      # skor için: bölge içi ortalama kontrastın tam puan aldığı değer
+    "merge_max_width": 1.6,    # birleşik kutu, en geniş parçanın bu katından geniş olamaz
+    # --- kararlılık tabanlı seçim (MSER benzeri; klasik) ---
+    "use_stability": True,     # False: eski davranış (tek skorla açgözlü seçim)
+    "cand_min_score": 0.55,    # kümeleme öncesi aday alt skoru (gevşek)
+    "cluster_iou": 0.5,        # aynı nesneyi veren adayları kümelemek için IoU
+    "w_support": 0.65,         # birleşik skorda kararlılık (destek) ağırlığı
+    "min_final": 0.60,         # birleşik skor alt sınırı
+    "merge_stacked": True,     # üst üste parçaları birleştir (kararlılık modunda da uygulanır)
+    # --- kutu payı: sıcak çekirdek kutusunu tüm gövdeye yaklaştırır (soğuk uzuv/kıyafet) ---
+    "pad_x": 0.15,             # her yanda genişlik oranı
+    "pad_y": 0.08,             # her yanda yükseklik oranı
 }
+
+# v1 davranışı (tek skorla açgözlü seçim, 8 seviye, 2 kapama, pay yok): karşılaştırma/regresyon için.
+LEGACY_PARAMS = {"use_stability": False, "n_levels": 8, "close_ratios": (0.04, 0.12),
+                 "pad_x": 0.0, "pad_y": 0.0}
 
 
 class ClassicalPersonDetector:
@@ -128,12 +145,30 @@ class ClassicalPersonDetector:
         self._gray = gray
 
         candidates: List[Dict[str, Any]] = []
+        n_cfg = 0
         for thr in np.linspace(t0, t0 * self.p["level_span"], int(self.p["n_levels"])):
             for cr in self.p["close_ratios"]:
+                n_cfg += 1
                 mask = self.binarize(contrast, float(thr), cr)
                 candidates += self._filter_components(mask, contrast, H, W)
 
-        return self._merge_stacked(self._select(candidates), H)
+        if not self.p["use_stability"]:
+            return self._merge_stacked(self._select(candidates), H)
+        boxes = self._stable_select(candidates, n_cfg)
+        if self.p["merge_stacked"]:
+            boxes = self._merge_stacked(boxes, H)
+        if self.p["pad_x"] or self.p["pad_y"]:
+            boxes = [self._pad_box(b, H, W) for b in boxes]
+        return boxes
+
+    def _pad_box(self, box, H, W):
+        """Kutuyu görüntü sınırları içinde, genişlik/yükseklik oranında genişletir."""
+        px, py = int(round(self.p["pad_x"] * box["w"])), int(round(self.p["pad_y"] * box["h"]))
+        x0, y0 = max(0, box["x"] - px), max(0, box["y"] - py)
+        x1, y1 = min(W, box["x"] + box["w"] + px), min(H, box["y"] + box["h"] + py)
+        out = dict(box)
+        out.update({"x": int(x0), "y": int(y0), "w": int(x1 - x0), "h": int(y1 - y0)})
+        return out
 
     def _filter_components(self, mask, contrast, H, W) -> List[Dict[str, Any]]:
         p = self.p
@@ -165,6 +200,47 @@ class ClassicalPersonDetector:
                 if box:
                     boxes.append(box)
         return boxes
+
+    def _stable_select(self, cands, n_cfg):
+        """Eşik seviyeleri boyunca kararlı kutuları seçer (MSER'e benzer, klasik).
+
+        Aynı nesneyi veren (IoU >= cluster_iou) adaylar kümelenir; kümenin kutusu üyelerin ortanca
+        koordinatlarıdır (tek bir eşiğin sıcak çekirdeğine ya da gölgesine bağımlı olmaz). Birleşik skor
+        = (1-w) * en iyi geometri skoru + w * destek (kümede temsil edilen yapılandırma oranı).
+        """
+        p = self.p
+        cands = sorted((b for b in cands if b["score"] >= p["cand_min_score"]),
+                       key=lambda b: b["score"], reverse=True)
+        clusters: List[Dict[str, Any]] = []
+        for b in cands:
+            for c in clusters:
+                if self._iou(b, c["rep"]) >= p["cluster_iou"]:
+                    c["members"].append(b)
+                    break
+            else:
+                clusters.append({"rep": b, "members": [b]})
+
+        merged: List[Dict[str, Any]] = []
+        for c in clusters:
+            m = c["members"]
+            arr = np.array([[b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]] for b in m], dtype=np.float64)
+            x0, y0, x1, y1 = np.median(arr, axis=0)
+            support = min(1.0, len(m) / float(max(1, n_cfg)))
+            best = max(b["score"] for b in m)
+            combined = (1.0 - p["w_support"]) * best + p["w_support"] * support
+            merged.append({"x": int(round(x0)), "y": int(round(y0)),
+                           "w": max(1, int(round(x1 - x0))), "h": max(1, int(round(y1 - y0))),
+                           "score": round(float(combined), 3), "support": round(float(support), 3)})
+
+        merged.sort(key=lambda b: b["score"], reverse=True)
+        kept: List[Dict[str, Any]] = []
+        for b in merged:
+            if b["score"] < p["min_final"]:
+                continue
+            if all(self._iou(b, k) < 0.3 and self._contained(b, k) < p["contain_thr"]
+                   and self._contained(k, b) < p["contain_thr"] for k in kept):
+                kept.append(b)
+        return kept
 
     def _select(self, cands):
         """Aynı kişiyi temsil eden iç içe/çakışan adaylardan en iyi skorluyu seç."""

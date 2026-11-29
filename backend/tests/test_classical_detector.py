@@ -74,3 +74,43 @@ def test_accepts_16bit_and_color_input():
     for variant in ((base.astype(np.uint16) * 200 + 20000), cv2.cvtColor(base, cv2.COLOR_GRAY2BGR)):
         candidates, _ = svc.detect_people(variant)
         assert any(_iou((c["x"], c["y"], c["w"], c["h"]), truth) > 0.4 for c in candidates)
+
+
+# ---------------- kararlılık tabanlı seçim (stability-v2) ----------------
+def test_stability_mode_emits_support_and_valid_boxes():
+    from app.services.classical_detector import ClassicalPersonDetector
+    img = _scene(4)
+    truth = _add_person(img, 140, 90)
+    boxes = ClassicalPersonDetector().detect(img)
+    assert boxes and all(0.0 <= b["support"] <= 1.0 for b in boxes)
+    assert all(b["x"] >= 0 and b["y"] >= 0 and b["x"] + b["w"] <= 320 and b["y"] + b["h"] <= 240 for b in boxes)
+    assert any(_iou((b["x"], b["y"], b["w"], b["h"]), truth) > 0.4 for b in boxes)
+
+
+def test_legacy_params_reproduce_v1_behaviour_without_support_field():
+    from app.services.classical_detector import LEGACY_PARAMS, ClassicalPersonDetector
+    img = _scene(5)
+    _add_person(img, 120, 100)
+    legacy = ClassicalPersonDetector(LEGACY_PARAMS).detect(img)
+    assert legacy and all("support" not in b for b in legacy)
+
+
+def test_duplicate_threshold_candidates_collapse_to_one_cluster():
+    from app.services.classical_detector import ClassicalPersonDetector
+    det = ClassicalPersonDetector({"min_final": 0.0})
+    near = [{"x": 100 + d, "y": 50, "w": 30, "h": 80, "score": 0.9} for d in (0, 1, 2, 1)]
+    far = [{"x": 250, "y": 50, "w": 30, "h": 80, "score": 0.9}]
+    out = det._stable_select(near + far, n_cfg=8)
+    assert len(out) == 2
+    merged = next(b for b in out if b["x"] < 200)
+    assert merged["support"] == 0.5 and 100 <= merged["x"] <= 102
+
+
+def test_pad_box_expands_and_clips_to_image():
+    from app.services.classical_detector import ClassicalPersonDetector
+    det = ClassicalPersonDetector({"pad_x": 0.2, "pad_y": 0.1})
+    padded = det._pad_box({"x": 5, "y": 5, "w": 40, "h": 100, "score": 1.0}, H=200, W=60)
+    assert padded["x"] == 0 and padded["y"] == 0                      # sol/üst sınıra kırpıldı
+    assert padded["x"] + padded["w"] == 53 and padded["y"] + padded["h"] == 115
+    assert ClassicalPersonDetector({"pad_x": 0.0, "pad_y": 0.0})._pad_box(
+        {"x": 5, "y": 5, "w": 40, "h": 100, "score": 1.0}, 200, 60)["w"] == 40

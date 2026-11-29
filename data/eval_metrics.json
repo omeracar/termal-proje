@@ -1,17 +1,139 @@
 {
-  "_aciklama": "Elle etiketlenmiş 10 gerçek termal görüntü üzerinde ölçüm (backend/scripts/evaluate_detector.py, IoU >= 0.5). Etiketler tools/label_boxes.html ile çizildi. Tek kaynak, küçük örneklem: genelleştirilemez.",
-  "summary": {"images": 10, "iou_threshold": 0.5, "tp": 14, "fp": 31, "fn": 41,
-              "precision": 0.311, "recall": 0.255, "f1": 0.28, "mean_seconds_per_image": 0.107},
+  "_aciklama": "Elle etiketlenmiş 10 gerçek termal görüntü üzerinde ölçüm (backend/scripts/evaluate_detector.py, IoU >= 0.5). Etiketler tools/label_boxes.html ile çizildi. Tek kaynak, küçük örneklem: genelleştirilemez. 'summary' güncel (stability-v2) dedektördür; 'baseline_v1_summary' önceki sürümdür; 'loo_summary' parametrelerin dışarıda bırakılan görüntüde sınandığı (leave-one-image-out) daha gerçekçi tahmindir (bkz. loo_result.json). 4.jpeg etiketleri insan değil geyiktir (etiket tutarsızlığı olabilir); onsuz ölçüm README'de verilmiştir.",
+  "summary": {
+    "images": 10,
+    "iou_threshold": 0.5,
+    "detector": "stability-v2",
+    "excluded_images": [],
+    "tp": 23,
+    "fp": 13,
+    "fn": 32,
+    "precision": 0.639,
+    "recall": 0.418,
+    "f1": 0.505,
+    "mean_seconds_per_image": 0.185
+  },
+  "baseline_v1_summary": {
+    "images": 10,
+    "iou_threshold": 0.5,
+    "detector": "legacy-v1",
+    "excluded_images": [],
+    "tp": 14,
+    "fp": 31,
+    "fn": 41,
+    "precision": 0.311,
+    "recall": 0.255,
+    "f1": 0.28,
+    "mean_seconds_per_image": 0.133
+  },
+  "loo_summary": {
+    "tp": 22,
+    "fp": 15,
+    "fn": 33,
+    "precision": 0.595,
+    "recall": 0.4,
+    "f1": 0.478
+  },
   "per_image": [
-    {"image": "1.jpg", "truth": 5, "predicted": 5, "tp": 4, "fp": 1, "fn": 1, "seconds": 0.06},
-    {"image": "10.jpeg", "truth": 25, "predicted": 8, "tp": 1, "fp": 7, "fn": 24, "seconds": 0.14},
-    {"image": "2.jpeg", "truth": 6, "predicted": 2, "tp": 0, "fp": 2, "fn": 6, "seconds": 0.08},
-    {"image": "3.jpeg", "truth": 1, "predicted": 2, "tp": 0, "fp": 2, "fn": 1, "seconds": 0.11},
-    {"image": "4.jpeg", "truth": 4, "predicted": 9, "tp": 0, "fp": 9, "fn": 4, "seconds": 0.09},
-    {"image": "5.jpeg", "truth": 2, "predicted": 7, "tp": 1, "fp": 6, "fn": 1, "seconds": 0.12},
-    {"image": "6.jpg", "truth": 4, "predicted": 4, "tp": 3, "fp": 1, "fn": 1, "seconds": 0.12},
-    {"image": "7.jpeg", "truth": 4, "predicted": 3, "tp": 2, "fp": 1, "fn": 2, "seconds": 0.12},
-    {"image": "8.jpeg", "truth": 1, "predicted": 1, "tp": 1, "fp": 0, "fn": 0, "seconds": 0.13},
-    {"image": "9.jpeg", "truth": 3, "predicted": 4, "tp": 2, "fp": 2, "fn": 1, "seconds": 0.10}
+    {
+      "image": "1.jpg",
+      "truth": 5,
+      "predicted": 5,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "seconds": 0.1,
+      "excluded": false
+    },
+    {
+      "image": "10.jpeg",
+      "truth": 25,
+      "predicted": 9,
+      "tp": 7,
+      "fp": 2,
+      "fn": 18,
+      "seconds": 0.284,
+      "excluded": false
+    },
+    {
+      "image": "2.jpeg",
+      "truth": 6,
+      "predicted": 3,
+      "tp": 1,
+      "fp": 2,
+      "fn": 5,
+      "seconds": 0.137,
+      "excluded": false
+    },
+    {
+      "image": "3.jpeg",
+      "truth": 1,
+      "predicted": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "seconds": 0.205,
+      "excluded": false
+    },
+    {
+      "image": "4.jpeg",
+      "truth": 4,
+      "predicted": 7,
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "seconds": 0.144,
+      "excluded": false
+    },
+    {
+      "image": "5.jpeg",
+      "truth": 2,
+      "predicted": 3,
+      "tp": 0,
+      "fp": 3,
+      "fn": 2,
+      "seconds": 0.192,
+      "excluded": false
+    },
+    {
+      "image": "6.jpg",
+      "truth": 4,
+      "predicted": 4,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "seconds": 0.195,
+      "excluded": false
+    },
+    {
+      "image": "7.jpeg",
+      "truth": 4,
+      "predicted": 2,
+      "tp": 1,
+      "fp": 1,
+      "fn": 3,
+      "seconds": 0.2,
+      "excluded": false
+    },
+    {
+      "image": "8.jpeg",
+      "truth": 1,
+      "predicted": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "seconds": 0.233,
+      "excluded": false
+    },
+    {
+      "image": "9.jpeg",
+      "truth": 3,
+      "predicted": 1,
+      "tp": 0,
+      "fp": 1,
+      "fn": 3,
+      "seconds": 0.165,
+      "excluded": false
+    }
   ]
 }

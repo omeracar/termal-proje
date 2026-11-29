@@ -8,7 +8,7 @@ import csv
 import datetime as dt
 import io
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -117,22 +117,28 @@ def validate_breathing(
     step_s: float = 20.0,
     offset_s: float = 0.0,
     tolerance_per_min: float = 3.0,
+    estimator: Optional[Callable[[np.ndarray, float], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Pencere pencere tahmin edilen nefes hızını referansla karşılaştırır.
+
+    `estimator(seri, fps)`: varsayılan (None) VitalSignsService'tir. Verilirse `status`
+    ("periodic_signal_detected" ise algılandı sayılır) ve `details.respiratory_band_rate_per_min`
+    içeren, VitalSignsService ile aynı biçimde bir sözlük döndürmelidir.
 
     `offset_s`: referans saatine eklenecek kaydırma (iki bilgisayarın saat farkı için).
     Yalnızca referansı olan pencereler hata ölçütüne girer. Algılanmayan pencerelerde de
     baskın frekanstan bir hız tahmini vardır; ayrıca raporlanır.
     """
     grid, uniform, fps = resample_uniform(np.asarray(times, dtype=np.float64), np.asarray(series, dtype=np.float64))
-    service = VitalSignsService()
+    if estimator is None:
+        estimator = VitalSignsService().analyze_temperature_series
     events = np.asarray(event_times, dtype=np.float64) + offset_s
     windows: List[Dict[str, Any]] = []
     start = grid[0]
     while start + window_s <= grid[-1] + 1e-9:
         end = start + window_s
         mask = (grid >= start) & (grid < end)
-        result = service.analyze_temperature_series(uniform[mask].tolist(), fps=fps)
+        result = estimator(uniform[mask].tolist(), fps)
         details = result.get("details") or {}
         est = details.get("respiratory_band_rate_per_min")
         ref = reference_rate_per_min(events, start, end)

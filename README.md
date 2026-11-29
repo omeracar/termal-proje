@@ -7,6 +7,8 @@ Termal görüntülerde **insan olabilecek bölgeleri** klasik görüntü işleme
 ## Uygulananlar
 
 - Klasik OpenCV ile aday bölge çıkarımı: gürültü azaltma, yerel kontrast haritası, çok seviyeli adaptif eşikleme, morfoloji, kontur/geometri filtreleri, yan yana duran kişilerin ayrılması, parçalanmış kişilerin birleştirilmesi ve arayüz grafiklerinin (renk skalası, yazı) elenmesi.
+- **Kararlılık tabanlı seçim (MSER benzeri, klasik):** 12 eşik × 3 kapama yapılandırmasında tekrar eden kutular kümelenir; kutu küme ortancasıdır, skor = geometri skoru + kararlılık (destek). Ek olarak sıcak çekirdek kutusuna küçük bir pay (`pad_x/pad_y`) eklenir. Eski davranış `LEGACY_PARAMS` ile korunur.
+- **Solunum için alternatif klasik yöntemler** (`app/services/breathing_methods.py`): ani basamak onarımı, ortak kamera kayması çıkarma, üç bağımsız hız kestirimi (Welch / özilinti / sıfır geçiş) ve uzlaşı kapısı, karo bazlı solunum bandı haritası ve çapraz-parça (seçim yanlılığı önleyen) tutarlı karo birleştirme. **Gerçek LCAS kaydında henüz doğrulanmadı** (aşağıya bakın).
 - Aday bölgeler açıkça "doğrulanmış kişi" olarak etiketlenmez.
 - Ham piksel yoğunluğu (DN) ile kalibre edilmiş radyometrik sıcaklık (°C) birbirinden ayrı tutulur.
 - Görüntü ve video analizi uç noktaları.
@@ -87,20 +89,26 @@ Kutular görüntü pikseli cinsinden `[x, y, genişlik, yükseklik]` biçiminded
 
 ### Ölçülen başarım (10 elle etiketli görüntü, IoU ≥ 0,5)
 
-| Ölçüt | Değer |
-|---|---|
-| Etiketli görüntü / kişi | 10 görüntü, 55 kişi |
-| Doğru tespit (TP) | 14 |
-| Yanlış tespit (FP) | 31 |
-| Tespit edilemeyen kişi (FN) | 41 |
-| **Precision** | **0,311** |
-| **Recall** | **0,255** |
-| **F1** | **0,280** |
-| Görüntü başına süre | 0,107 s |
+| Ölçüt | v1 (önceki) | **v2 (güncel)** | v2, LOO (dışarıda bırakılan görüntüde) |
+|---|---|---|---|
+| Etiketli görüntü / kişi | 10 / 55 | 10 / 55 | 10 / 55 |
+| Doğru tespit (TP) | 14 | **23** | 22 |
+| Yanlış tespit (FP) | 31 | **13** | 15 |
+| Tespit edilemeyen kişi (FN) | 41 | **32** | 33 |
+| **Precision** | 0,311 | **0,639** | 0,595 |
+| **Recall** | 0,255 | **0,418** | 0,400 |
+| **F1** | 0,280 | **0,505** | **0,478** |
+| Görüntü başına süre | 0,13 s | 0,19 s | – |
 
-Ayrıntılı görüntü bazlı sonuçlar `data/eval_metrics.json` dosyasındadır. 10.jpeg tek başına 25 kişilik uzak, yoğun bir kalabalıktır; o görüntü çıkarılınca Precision ≈ 0,35, Recall ≈ 0,43, F1 ≈ 0,39 olur. Örneklem küçük ve tek kaynaklıdır; bu değerler genelleştirilemez. Dedektörün eşikleri bu etiketlere göre **ayarlanmamıştır**. Sıcaklık ölçüm hatası ve solunum tespit başarısı için referans veri bulunmadığından ölçülememiştir.
+Görüntü bazlı sonuçlar `data/eval_metrics.json`, ızgara duyarlılığı ve LOO ayrıntısı `data/loo_result.json` dosyalarındadır (`scripts/evaluate_detector.py [--legacy] [--exclude ...]`, `scripts/tune_detector_loo.py`).
 
-Önceki gayriresmî kontrol (etiketsiz), 11 gerçek termal görüntü (kişiler gözle sayıldı, etiketli doğru veri DEĞİL; dolayısıyla Precision/Recall değeri değildir): dedektör 3 görüntüde sayıyı tam bildi, 3 görüntüde bir kişi farkla bildi, kalan 5 görüntüde üç veya daha fazla fark verdi (hayvanlar, yakın plan özneler, uzak ya da yoğun kalabalıklar, 7 kişi için 12 aday çıkan kalabalık bir sokak sahnesi). Ortalama süre işlemcide görüntü başına yaklaşık 0,12 saniyedir.
+**Nasıl iyileşti ve neden güvenilir sayılmalı / sayılmamalı:**
+- Tanı: ham aday kümesi 55 kişinin 34'ünü IoU ≥ 0,5 ile zaten kapsıyordu, ama v1 yalnızca 14'ünü seçiyordu. Darboğaz aday üretimi değil, **seçim ve kutu hizalamasıydı**. Kararlılık (kaç eşik/kapama yapılandırmasında aynı kutunun tekrar ettiği) doğru/yanlış adayı ayırmada en iyi özellikti (AUC 0,81; v1'in tek geometri skoru 0,74; en/boy oranı 0,49 ≈ şans).
+- **Parametreler artık bu 10 görüntüye bakılarak seçildi** (önceki README'deki "ayarlanmamıştır" ifadesi artık geçerli değildir). Bu yüzden asıl tahmin **LOO F1 = 0,478**'dir (her görüntü için parametreler diğer 9 görüntüde seçildi, 10 turun 8'inde aynı parametre seçildi). 48 hücrelik parametre ızgarasının *en kötü* F1'i 0,337 (> v1: 0,280), medyanı 0,468; kazanç tek bir parametre noktasına bağlı değil.
+- **Kutu payı kısmen etiket stiline uyumdur:** etiket kutuları sıcak çekirdekten sistematik olarak büyüktür (tüm gövde + pay). `pad` her yana %15/%8 olarak seçildi; payı 0'dan 0,2'ye artırmak F1'i tek başına ≈ 0,41 → 0,52 yapıyordu. Başka bir etiketleyici/stil için bu katsayı yeniden ayarlanmalıdır.
+- **`4.jpeg` etiketleri insan değil geyiktir** (4 kutu). İnsan tespiti hedefi için bu bir etiket tutarsızlığı olabilir; dosya olduğu gibi bırakıldı. Onsuz (`--exclude 4.jpeg`): v1 F1 0,322 → v2 F1 0,500 (P 0,690, R 0,392).
+- Kalan hatalar: 10.jpeg'de (25 kişi, uzak, düşük kontrast) 18 kişi hâlâ kaçırılıyor (55 kişinin %45'i bu tek görüntüde); 5.jpeg (yakın plan, gövde soğuk → parçalanma) ve 7/9.jpeg (iç içe duran kişiler) çözülmedi. Kutu iyileştirme (yarı-maksimum genişlik) denendi, kazanç vermedi ve kaldırıldı.
+- Örneklem küçük ve tek kaynaklıdır; bu değerler genelleştirilemez. Sıcaklık ölçüm hatası ve solunum başarısı için ölçüm ayrıca aşağıdadır.
 
 ## Solunum algılayıcısının doğrulanması (LCAS veri seti)
 
@@ -139,6 +147,24 @@ python scripts/validate_breathing.py --npz ../data/validation/kayit.npz --refere
 
 Betik, ROI (`auto` = en sıcak bölge; ya da `--roi x,y,w,h`) ortalama sıcaklık serisini çıkarır ve 40 sn'lik pencerelerde algılayıcının nefes/dakika tahminini referanstaki nefes olaylarının ortanca aralığıyla karşılaştırır. Raporlanan ölçütler: referansı olan pencerelerde algılama oranı, ortalama/ortanca mutlak hata (nefes/dk) ve ±3 nefes/dk içinde kalan pencere oranı. `--roi-preview` ile ROI kutusunu gözle kontrol edin; otomatik ROI sezgiseldir. İki bilgisayarın saati farklıysa `--offset` kullanın.
 
+## Solunum: alternatif klasik yöntemler (gerçek veride DOĞRULANMADI)
+
+Mevcut algılayıcı LCAS'ta başarısız olduğundan (yukarıda), `app/services/breathing_methods.py` içinde alternatifler yazıldı. **Bu geliştirme sırasında LCAS rosbag verisine erişilemedi; aşağıdakiler gerçek veride ölçülmüş başarım DEĞİLDİR**, yalnızca birim testleri (`tests/test_breathing_methods.py`, sentetik sinyal, matematiksel doğruluk sınaması) ve çalışma mekanizmasının sentetik gösterimidir.
+
+Yöntemler: (1) basamak onarımı (birinci farkta MAD tabanlı sıçrama kırpma), (2) arka plan serisiyle ortak kayma çıkarma, (3) Welch + özilinti + histerezisli sıfır geçiş hız kestirimi ve en az iki yöntemin uyuşmasını isteyen uzlaşı kapısı, (4) karo başına solunum bandı güç oranı haritası ve işaret/faz hizalı tutarlı karo birleştirme.
+
+Sentetik sınamalardan çıkan, gerçek veride sınanması gereken **hipotezler**:
+- **Basamaklar mevcut algılayıcıyı kör ediyor olabilir.** Temiz solunum + 1–1,2 °C'lik iki basamakta mevcut algılayıcı 10 denemenin ≥ 8'ini kaçırırken, basamak onarımlı hat ≥ 8'ini yakaladı. Mekanizma: basamaklar 1/f arka plan eğrisini şişirir ve tepe/arka plan testi geçilemez hale gelir. Bu, LCAS'taki "5 kişide 0 algılama" bulgusuyla uyumludur ama onu **kanıtlamaz**; kayıtlarda basamaklar gerçekten ana neden mi, `scripts/breathing_methods_compare.py` ile sınanmalıdır.
+- **Bedeli yanlış pozitiftir.** Aynı rastgele-sürüklenme gürültü modelinde (hiç solunum yok): mevcut algılayıcı basamaksız 40 sn'de ≈ %12, basamaklı ≈ %0 (kör); onarımlı hat basamak olsa da olmasa da ≈ %5–9 (40 sn), ≈ %4–5 (60 sn); uzlaşı kapısı yanlış pozitifi azaltır ama sıfırlamaz (tasarım gereği hiçbir zaman artıramaz). Önceki README'deki "%2–4 / %0" değerleri farklı bir gürültü modeline aittir.
+- **Seçim yanlılığı gerçek bir tuzaktır.** ROI/karo/işareti sınanan sinyalle aynı veriden seçmek, saf gürültüden bile solunum bandı tepesi üretir (testte ölçüldü). Bu yüzden tutarlı karo birleştirme kaydın bir yarısında seçilir, diğerinde sınanır (çapraz-parça).
+
+LCAS'ta tüm yöntemleri aynı pencerelerle, hiçbirini seçmeden karşılaştırmak için:
+```bash
+cd backend
+python scripts/breathing_methods_compare.py --npz ../data/validation/kayit.npz --reference ../data/validation/KISI_respiration.csv --out-dir ../data/validation/methods
+```
+Çıktı: M0 (taban çizgisi, README'deki sonucu yeniden üretir) … M5 satırlarının tamamı (algılama oranı, ortalama hata, ±3 nefes/dk içinde oran). `scripts/breathing_locate.py` ve `scripts/breathing_windows.py` ROI konumlama ve pencere dökümü için eklenmiştir. Gerçek veride yanlış pozitif oranı da ölçülmelidir (örn. referans olayları kaydırılmış/boş pencerelerde); aksi halde algılama oranı tek başına yanıltıcıdır. Bu yöntemler API'ye **bağlanmadı**: `/api/v1/analyze-video` mevcut algılayıcıyı kullanmaya devam eder.
+
 ## Veri seti belgelendirmesi
 
 Kullanılan gerçek termal kamera veri setleri (aşağıdaki bağlantılar ve lisans/radyometri bilgileri veri setlerinin yayın sayfalarından ayrıca doğrulanmalıdır):
@@ -158,7 +184,8 @@ Kullanılan gerçek termal kamera veri setleri (aşağıdaki bağlantılar ve li
 
 - **Gerçek sıcaklık (°C):** `/api/v1/analyze` artık 16 bit tek kanallı TIFF/PNG için `raw_offset` ve `raw_scale` form alanlarıyla °C = (ham − offset) / scale hesaplar (ortalama, min/max, çevre farkı, histogram °C olur). Formül kameraya özgüdür ve kullanıcı tarafından verilir; sistem kalibrasyonu doğrulamaz, sıcaklık ölçüm hatası referans veriyle ölçülmemiştir. Arayüzde görüntü seçilince "Radyometrik sıcaklık" ofset/ölçek alanları görünür.
 - **Yaşam belirtisi:** LCAS ile gerçek doğrulama yapıldı ve olumsuz çıktı (yukarıdaki bölüm). Bulgu yalnızca keşif amaçlıdır.
-- **Başarım:** Precision 0,31 / Recall 0,26 ölçülmüştür; dedektör iyileştirmesi yapılmamıştır. Farklı çevre koşullarında karşılaştırmalı inceleme yapılmamıştır.
+- **Başarım:** Dedektör iyileştirildi: F1 0,28 → 0,505 (LOO 0,478; P 0,639, R 0,418). Recall hâlâ düşük (uzak/yoğun kalabalık, yakın plan parçalanması) ve parametreler küçük bir etiketli kümeye bakılarak seçildi; farklı kaynak/çevre koşullarında bağımsız bir test kümesiyle ölçülmelidir.
+- **Solunum:** Alternatif klasik yöntemler kodlandı ve birim testlerle sınandı, fakat gerçek LCAS kaydında ÖLÇÜLMEDİ; yukarıdaki betikle yerelde çalıştırılmalıdır.
 - **Veri seti belgelendirmesi:** Veri setleri tabloda belgelendi; 10 örnek görüntünün dosya bazında kaynağı kayıtlı değildir.
 
 ## Önemli teknik sınırlamalar
@@ -168,7 +195,7 @@ Kullanılan gerçek termal kamera veri setleri (aşağıdaki bağlantılar ve li
 3. Video analizinde zamansal sinyal DN cinsinden gri seviye piksel yoğunluğudur; °C yalnızca tek görüntü API'sinde, kullanıcı formülüyle hesaplanır.
 4. Solunum bandındaki periyodiklik keşif amaçlıdır ve gerçek LCAS kayıtlarında doğrulanamamıştır (yukarıya bakın). Algılayıcı, tepe gücünü sinyalin kendi 1/f arka plan eğrisiyle karşılaştırır ve en az 3 tam döngü ister. Yanlış olumlu oranları simülasyonla ölçülmüştür: hiç solunum yokken (beyaz/pembe gürültü, rastgele sürüklenme) yanlış olumlu oranı 20 sn'lik sinyalde yaklaşık %2–4, 60 sn'lik sinyalde yaklaşık %0 çıkmıştır; gürültü genliğine eşit bir periyodik bileşen yaklaşık %95+ yakalanır. Gerçek kamera gürültüsü (otomatik kazanç, hareket, hava akımı) bunlardan farklıdır, bu oranlar gerçek başarım değildir. Olumlu bileşen nefes almanın ya da yaşamın kanıtı değildir; olumsuz sonuç da ölümün kanıtı değildir.
 5. Kameraya özgü radyometrik çözücü yoktur; yalnızca kullanıcının verdiği doğrusal formül desteklenir.
-6. Yalnızca 10 etiketli görüntüyle bir ilk ölçüm yapılmıştır (Precision 0,31, Recall 0,26); sıcaklık ölçüm hatası bilinmemektedir, solunum algılama LCAS'ta doğrulanamamıştır ("Dedektör değerlendirmesi" bölümüne bakın). Hayvanlar insanlardan ayrılamaz, yakın plan özneler parçalara bölünebilir, küçük öznelerden oluşan yoğun kalabalıklar eksik sayılır.
+6. Yalnızca 10 etiketli görüntüyle ölçüm yapılmıştır (v2: F1 0,505; LOO 0,478); parametreler bu görüntülere bakılarak seçilmiştir, bağımsız test kümesi yoktur. Sıcaklık ölçüm hatası bilinmemektedir, solunum algılama LCAS'ta doğrulanamamıştır ("Dedektör değerlendirmesi" bölümüne bakın). Hayvanlar insanlardan ayrılamaz, yakın plan özneler parçalara bölünebilir, küçük öznelerden oluşan yoğun kalabalıklar eksik sayılır.
 7. PostgreSQL analiz üst verisini ve sonuç JSON'unu saklar. Yüklenen kaynak medya dosyalarının kendisi veritabanında ya da nesne depolamada arşivlenmez.
 
 ## Güvenlik

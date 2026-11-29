@@ -1,0 +1,155 @@
+{
+  "loo_summary": {
+    "tp": 22,
+    "fp": 15,
+    "fn": 33,
+    "precision": 0.595,
+    "recall": 0.4,
+    "f1": 0.478
+  },
+  "resubstitution_best": {
+    "params": [
+      0.6,
+      0.65,
+      0.2,
+      0.1
+    ],
+    "f1": 0.527
+  },
+  "grid_f1": {
+    "cells": 48,
+    "min": 0.337,
+    "median": 0.468,
+    "max": 0.527
+  },
+  "selected_params_per_fold": [
+    {
+      "held_out": "1.jpg",
+      "params": [
+        0.6,
+        0.65,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "10.jpeg",
+      "params": [
+        0.6,
+        0.65,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "2.jpeg",
+      "params": [
+        0.6,
+        0.65,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "3.jpeg",
+      "params": [
+        0.6,
+        0.65,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "4.jpeg",
+      "params": [
+        0.6,
+        0.65,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "5.jpeg",
+      "params": [
+        0.6,
+        0.65,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "6.jpg",
+      "params": [
+        0.6,
+        0.65,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "7.jpeg",
+      "params": [
+        0.6,
+        0.65,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "8.jpeg",
+      "params": [
+        0.65,
+        0.35,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "held_out": "9.jpeg",
+      "params": [
+        0.6,
+        0.65,
+        0.15,
+        0.08
+      ]
+    }
+  ],
+  "most_common_selected": [
+    0.6,
+    0.65,
+    0.2,
+    0.1
+  ],
+  "grid": {
+    "min_final": [
+      0.55,
+      0.6,
+      0.65,
+      0.7
+    ],
+    "w_support": [
+      0.35,
+      0.5,
+      0.65
+    ],
+    "pad": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.1,
+        0.05
+      ],
+      [
+        0.15,
+        0.08
+      ],
+      [
+        0.2,
+        0.1
+      ]
+    ]
+  },
+  "note": "LOO: parametreler 9 görüntüde seçilip dışarıdaki görüntüde sınandı. Örneklem küçük ve tek kaynaklı."
+}

@@ -12,6 +12,8 @@ ground_truth.json biçimi (kutular [x, y, genişlik, yükseklik], piksel cinsind
 "_" ile başlayan anahtarlar yok sayılır. Etiketler gerçek görüntüler üzerinde elle çizilmelidir
 (tools/label_boxes.html aracı, LabelImg/CVAT veya FLIR ADAS COCO etiketleri); bu betik etiket üretmez.
 --vis KLASÖR verilirse her görüntü için yeşil=doğru, kırmızı=yanlış, sarı=kaçırılan kutulu resim yazılır.
+--legacy eski (v1) dedektör ayarlarıyla çalıştırır (A/B karşılaştırma); --exclude AD [AD ...] bazı görüntüleri
+ölçümden çıkarır (örn. etiketi tartışmalı olanlar). Çıkarılan görüntüler ayrıca raporlanır, gizlenmez.
 """
 import argparse
 import json
@@ -22,6 +24,7 @@ from pathlib import Path
 import cv2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.services.classical_detector import LEGACY_PARAMS, ClassicalPersonDetector  # noqa: E402
 from app.services.image_processing import ImageProcessingService  # noqa: E402
 
 
@@ -91,10 +94,14 @@ def main():
     ap.add_argument("--iou", type=float, default=0.5, help="Eşleşme için en düşük IoU (varsayılan 0.5)")
     ap.add_argument("--out", help="Sonuçları JSON olarak kaydet")
     ap.add_argument("--vis", help="Bu klasöre görüntü başına kutulu sonuç resmi yaz (yeşil=doğru, kırmızı=yanlış, sarı=kaçırılan)")
+    ap.add_argument("--legacy", action="store_true", help="Eski (v1) dedektör ayarlarıyla çalıştır")
+    ap.add_argument("--exclude", nargs="*", default=[], help="Toplam ölçüme katılmayacak görüntü adları")
     args = ap.parse_args()
 
     truth = {k: v for k, v in json.load(open(args.truth, encoding="utf-8")).items() if not k.startswith("_")}
     svc = ImageProcessingService()
+    if args.legacy:
+        svc.detector = ClassicalPersonDetector(LEGACY_PARAMS)
     if args.vis:
         Path(args.vis).mkdir(parents=True, exist_ok=True)
 
@@ -111,13 +118,15 @@ def main():
         pred, _ = svc.detect_people(image)
         dt = time.perf_counter() - t0
         tp, fp, fn = match(pred, boxes, args.iou)
-        tot_tp, tot_fp, tot_fn = tot_tp + tp, tot_fp + fp, tot_fn + fn
+        if name not in args.exclude:
+            tot_tp, tot_fp, tot_fn = tot_tp + tp, tot_fp + fp, tot_fn + fn
         times.append(dt)
         if args.vis:
             cv2.imwrite(str(Path(args.vis) / f"{Path(name).stem}_sonuc.png"),
                         draw_vis(image, pred, boxes, args.iou))
         rows.append({"image": name, "truth": len(boxes), "predicted": len(pred),
-                     "tp": tp, "fp": fp, "fn": fn, "seconds": round(dt, 3)})
+                     "tp": tp, "fp": fp, "fn": fn, "seconds": round(dt, 3),
+                     "excluded": name in args.exclude})
         print(f"{name:20s}{len(boxes):8d}{len(pred):9d}{tp:5d}{fp:5d}{fn:5d}{dt:9.2f}")
 
     if not rows:
@@ -125,7 +134,9 @@ def main():
     precision = tot_tp / (tot_tp + tot_fp) if (tot_tp + tot_fp) else 0.0
     recall = tot_tp / (tot_tp + tot_fn) if (tot_tp + tot_fn) else 0.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
-    summary = {"images": len(rows), "iou_threshold": args.iou, "tp": tot_tp, "fp": tot_fp, "fn": tot_fn,
+    summary = {"images": len([r for r in rows if not r["excluded"]]), "iou_threshold": args.iou,
+               "detector": "legacy-v1" if args.legacy else "stability-v2",
+               "excluded_images": list(args.exclude), "tp": tot_tp, "fp": tot_fp, "fn": tot_fn,
                "precision": round(precision, 3), "recall": round(recall, 3), "f1": round(f1, 3),
                "mean_seconds_per_image": round(sum(times) / len(times), 3)}
     print("\nTOPLAM:", json.dumps(summary, ensure_ascii=False))

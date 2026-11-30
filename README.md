@@ -171,7 +171,7 @@ Kullanılan gerçek termal kamera veri setleri (aşağıdaki bağlantılar ve li
 
 | Veri seti | Kullanım amacı | Erişim | Radyometrik °C? | Video / doğrulama etiketi | Lisans notu |
 |---|---|---|---|---|---|
-| FLIR ADAS Thermal Dataset | İnsan tespiti örnek görüntüleri | https://www.flir.com/oem/adas/adas-dataset-form/ | 16 bit görüntüler var; kameraya özgü kalibrasyonla °C'ye çevrilmeden doğrudan °C kabul edilmemelidir | Kare tabanlı, nesne etiketli; solunum etiketi yok | FLIR'in veri seti koşulları (genellikle araştırma amaçlı) |
+| FLIR ADAS Thermal Dataset | İnsan tespiti örnek görüntüleri | [https://www.flir.com/oem/adas/adas-dataset-form/](https://oem.flir.com/solutions/automotive/adas-dataset-form/#anchor1)  | 16 bit görüntüler var; kameraya özgü kalibrasyonla °C'ye çevrilmeden doğrudan °C kabul edilmemelidir | Kare tabanlı, nesne etiketli; solunum etiketi yok | FLIR'in veri seti koşulları (genellikle araştırma amaçlı) |
 | KAIST Multispectral Pedestrian Dataset | İnsan tespiti örnek görüntüleri | https://soonminhwang.github.io/rgbt-ped-detection/ | Hayır (8 bit görüntü) | Yaya kutu etiketi; solunum etiketi yok | Araştırma amaçlı; yayın sayfasındaki koşullara bakın |
 | LLVIP | Düşük ışıkta insan tespiti örnek görüntüleri | https://bupt-ai-cz.github.io/LLVIP/ | Hayır (8 bit kızılötesi) | Kutu etiketli; solunum etiketi yok | Yalnızca araştırma amaçlı; yayın sayfasındaki koşullara bakın |
 | LCAS Thermal Physiological Monitoring Dataset | Solunum doğrulaması | https://lcas.lincoln.ac.uk/wp/research/data-sets-software/lcas-thermal-physiological-monitoring-dataset/ | Evet (Optris PI-450, °C = (ham − 1000) / 10) | Evet, solunum olay referansı (5 kişi) | CC BY-NC-SA 3.0, ticari olmayan |

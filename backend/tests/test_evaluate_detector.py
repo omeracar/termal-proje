@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from evaluate_detector import draw_vis, iou, match  # noqa: E402
+from evaluate_detector import draw_vis, iou, match, read_yolo_truth  # noqa: E402
 
 
 def P(x, y, w, h, score=1.0):
@@ -44,3 +44,17 @@ def test_draw_vis_shape_and_colors():
     assert tuple(vis[2, 5]) == (0, 200, 0)      # TP yeşil
     assert tuple(vis[25, 28]) == (0, 0, 255)    # FP kırmızı
     assert tuple(vis[20, 3]) == (0, 215, 255)   # FN sarı
+
+
+
+def test_read_yolo_truth_converts_normalized_boxes_to_pixel_xywh(tmp_path):
+    label = tmp_path / "sample.txt"
+    label.write_text("0 0.5 0.5 0.25 0.5\\n", encoding="utf-8")
+    boxes = read_yolo_truth(label, width=200, height=100)
+    assert boxes == [[75, 25, 50, 50]]
+
+
+def test_read_yolo_truth_ignores_non_person_classes(tmp_path):
+    label = tmp_path / "sample.txt"
+    label.write_text("1 0.5 0.5 0.25 0.5\\n", encoding="utf-8")
+    assert read_yolo_truth(label, width=200, height=100) == []

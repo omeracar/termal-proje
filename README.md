@@ -1,8 +1,8 @@
 # Termal Kamera ile Kayıp Personel Tespiti – Karar Destek Prototipi
 
-Termal görüntülerde **insan olabilecek bölgeleri** klasik görüntü işleme yöntemleriyle bulan, sonuçları PostgreSQL'e kaydeden ve PDF rapor üreten bir araştırma prototipidir.
+Termal görüntülerde kişi adaylarını bulan; klasik görüntü işleme ve isteğe bağlı YOLO dedektörünü, manuel etiketleme/eğitim hattını, PostgreSQL kayıtlarını ve PDF raporlamayı birleştiren araştırma prototipidir.
 
-> **Yapay zekâ, makine öğrenmesi, hazır model ya da model indirme kullanılmaz.** Yalnızca eşikleme, morfoloji, kontur/geometri ve sinyal işleme yöntemleri vardır.
+> **Klasik dedektör** eşikleme, morfoloji, kontur/geometri ve sinyal işleme yöntemlerine dayanır. YOLO tabanlı öğrenen dedektör ve termal veriye özel fine-tuning iş akışı bu dalda ayrıca eklenmiştir.
 
 ## Uygulananlar
 

@@ -41,12 +41,24 @@ def main():
     if missing:
         raise SystemExit(f"{len(missing)} görüntünün etiket dosyası eksik; ilk örnek: {missing[0]}")
 
-    random.Random(args.seed).shuffle(images)
-    val_count = max(1, round(len(images) * args.val_ratio))
-    val_images = images[:val_count]
-    training_images = images[val_count:]
-    if not training_images:
-        raise SystemExit("Eğitim kümesi boş; daha fazla görüntü ekleyin veya val-ratio değerini azaltın.")
+    # Keep frames from one recording/session in one split to avoid near-duplicate leakage.
+    group_dir = root / "groups" / "all"
+    groups = {}
+    for image in images:
+        group_file = group_dir / f"{image.stem}.txt"
+        group = group_file.read_text(encoding="utf-8").strip() if group_file.exists() else image.stem
+        groups.setdefault(group or image.stem, []).append(image)
+
+    group_names = sorted(groups)
+    if len(group_names) < 2:
+        raise SystemExit("Train/validation ayrımı için en az iki farklı group_id gerekli. Aynı kayıt/klipten gelen karelere aynı group_id verin; farklı kayıtları ayırın.")
+    random.Random(args.seed).shuffle(group_names)
+    val_group_count = max(1, round(len(group_names) * args.val_ratio))
+    val_groups = set(group_names[:val_group_count])
+    val_images = [image for group in val_groups for image in groups[group]]
+    training_images = [image for group in group_names if group not in val_groups for image in groups[group]]
+    if not training_images or not val_images:
+        raise SystemExit("Train/validation kümesi boş; daha fazla kaynak grup ekleyin veya val-ratio değerini ayarlayın.")
 
     for split, selected in (("train", training_images), ("val", val_images)):
         image_dir = root / "images" / split
@@ -69,6 +81,9 @@ def main():
         "names:\n  0: person\n",
         encoding="utf-8",
     )
+
+    print(f"Toplam görüntü: {len(images)} | train: {len(training_images)} | val: {len(val_images)}")
+    print(f"Kaynak grup: {len(group_names)} | train grup: {len(group_names) - val_group_count} | val grup: {val_group_count}")
 
     model = YOLO(args.model)
     model.train(

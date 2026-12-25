@@ -5,8 +5,15 @@ import types
 import cv2
 import numpy as np
 import pytest
+from fastapi.testclient import TestClient
 
+from app.main import app
 from app.services.yolo_detector import YoloPersonDetector
+
+
+@pytest.fixture
+def http_client():
+    return TestClient(app)
 
 
 class _FakeTensor:
@@ -72,8 +79,8 @@ def test_yolo_detector_rejects_non_gray_or_non_uint8_input():
         detector.detect(np.zeros((20, 20), dtype=np.uint16))
 
 
-def test_annotation_api_saves_yolo_labels_and_empty_negative_image(client, tmp_path, monkeypatch):
-    http, _ = client
+def test_annotation_api_saves_yolo_labels_and_empty_negative_image(http_client, tmp_path, monkeypatch):
+    http = http_client
     monkeypatch.setenv("YOLO_DATASET_DIR", str(tmp_path / "dataset"))
 
     image = np.zeros((100, 80), dtype=np.uint16)
@@ -107,8 +114,8 @@ def test_annotation_api_saves_yolo_labels_and_empty_negative_image(client, tmp_p
     assert empty_label.exists() and empty_label.read_text() == ""
 
 
-def test_annotation_api_rejects_out_of_bounds_box(client, tmp_path, monkeypatch):
-    http, _ = client
+def test_annotation_api_rejects_out_of_bounds_box(http_client, tmp_path, monkeypatch):
+    http = http_client
     monkeypatch.setenv("YOLO_DATASET_DIR", str(tmp_path / "dataset"))
     image = np.zeros((40, 60), dtype=np.uint8)
     ok, encoded = cv2.imencode(".png", image)

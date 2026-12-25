@@ -8,8 +8,12 @@ import random
 import shutil
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 
 def main():
+    backend_dir = Path(__file__).resolve().parents[1]
+    load_dotenv(backend_dir / ".env")
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="yolo11n.pt", help="Başlangıç ağırlığı veya .pt yolu")
     parser.add_argument("--epochs", type=int, default=100)

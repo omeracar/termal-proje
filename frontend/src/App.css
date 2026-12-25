@@ -252,3 +252,5 @@ input[type="file"] {
 
 .file-picker { margin: 18px 0 10px; }
 .file-picker input { width: 100%; }
+
+.dataset-status { color: #7dd3fc; font-weight: 600; }

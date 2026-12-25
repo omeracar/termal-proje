@@ -13,6 +13,7 @@ export default function AnnotationPanel({ file }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [datasetStatus, setDatasetStatus] = useState(null)
+  const [groupId, setGroupId] = useState('')
 
   const loadDatasetStatus = async () => {
     try {
@@ -191,6 +192,7 @@ export default function AnnotationPanel({ file }) {
     data.append('file', file)
     data.append('boxes', JSON.stringify(boxes))
     data.append('reviewed', 'true')
+    data.append('group_id', groupId.trim())
     try {
       const response = await axios.post(`${API}/annotations`, data, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -211,10 +213,14 @@ export default function AnnotationPanel({ file }) {
     <section className="annotation-panel">
       <h3>Manuel kişi etiketleme</h3>
       <p>Her kişinin çevresine sürükleyerek kutu çizin. Kutuyu sürükleyerek taşıyın; sağ alt köşesindeki tutamacı sürükleyerek boyutunu değiştirin. Delete ile silin. İnsan olmayan görüntüyü boş kutuyla kaydedebilirsiniz.</p>
+      <label className="annotation-group">Kayıt / sahne grubu (opsiyonel)
+        <input value={groupId} onChange={(event) => setGroupId(event.target.value)} placeholder="örn. claudio-session-01" maxLength={64} />
+      </label>
+      <small>Aynı video veya kayıttan aldığınız karelerde aynı grup kimliğini kullanın. Eğitim ve doğrulama verisi bu gruplara göre ayrılır.</small>
       <canvas ref={canvasRef} className="annotation-canvas"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerUp} />
-      {datasetStatus && <p className="dataset-status">Eğitim havuzu: {datasetStatus.image_count} görüntü / {datasetStatus.label_count} etiket dosyası</p>}
+      {datasetStatus && <p className="dataset-status">Eğitim havuzu: {datasetStatus.image_count} görüntü / {datasetStatus.label_count} etiket / {datasetStatus.group_count} kaynak grubu</p>}
       <div className="annotation-toolbar">
         <span>{boxes.length} kişi kutusu</span>
         <button type="button" className="refresh-btn" onClick={removeSelected} disabled={selected < 0}>Seçili kutuyu sil</button>

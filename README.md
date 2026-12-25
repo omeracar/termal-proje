@@ -240,6 +240,6 @@ python scripts/train_yolo.py --model yolo11n.pt --epochs 100 --imgsz 640 --batch
 
 Betik sabit seed ile train/validation ayrımı yapar, veri YAML dosyasını üretir ve fine-tuning başlatır. En iyi ağırlık varsayılan olarak backend/runs/yolo/thermal-person/weights/best.pt altında oluşur. Sonra .env içinde YOLO_MODEL=runs/yolo/thermal-person/weights/best.pt ve DETECTOR_BACKEND=yolo değerlerini kullanıp backend'i yeniden başlatın.
 
-Eğitim/validation verisi küçükse metrikler güvenilir olmaz; aynı sahnenin ardışık karelerini train ve validation'a dağıtmak veri sızıntısı yaratabilir. Mümkünse ayrımı kayıt/sahne bazında yapın ve ayrı bir test kümesi tutun.
+Eğitim/validation verisi küçükse metrikler güvenilir olmaz; aynı sahnenin ardışık karelerini train ve validation'a dağıtmak veri sızıntısı yaratabilir. Kayıt/sahne bazlı ayrım betik tarafından `group_id` üzerinden yapılır; en az iki farklı kaynak grubu gerekir. Ayrıca model seçimi için eğitimde kullanılmayan ayrı bir test kümesi tutun.
 
 Önemli: Kutuları çizmek modeli anında öğretmez. Önce yeterli etiket birikir, ardından eğitim betiği çalıştırılır. COCO başlangıç modeli ve ince ayar sonrası model için Precision, Recall, F1 ve IoU tabanlı bağımsız termal test gerekir. Bu prototip tıbbi veya arama-kurtarma yaşam/ölüm kararı için tek başına kullanılamaz.

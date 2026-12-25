@@ -158,12 +158,16 @@ def annotation_status():
     image_files = [p for p in images.glob("*") if p.is_file()] if images.exists() else []
     label_files = list(labels.glob("*.txt")) if labels.exists() else []
     groups = root / "groups" / "all"
-    group_files = list(groups.glob("*.txt")) if groups.exists() else []
+    group_ids = set()
+    for image_path in image_files:
+        group_path = groups / f"{image_path.stem}.txt"
+        group_ids.add(group_path.read_text(encoding="utf-8").strip() if group_path.exists() else image_path.stem)
+    group_count = len(group_ids)
     return {
         "image_count": len(image_files),
         "label_count": len(label_files),
-        "group_count": len({p.read_text(encoding="utf-8").strip() for p in group_files}),
+        "group_count": group_count,
         "dataset_dir": str(root),
-        "training_ready": len(image_files) >= 2 and len(label_files) == len(image_files),
+        "training_ready": len(image_files) >= 2 and len(label_files) == len(image_files) and group_count >= 2,
         "note": "Eğitim için daha geniş ve çeşitli bir termal görüntü kümesi önerilir.",
     }

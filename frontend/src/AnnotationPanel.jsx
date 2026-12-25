@@ -30,18 +30,39 @@ export default function AnnotationPanel({ file }) {
     setSelected(-1)
     setMessage('')
     setError('')
-    if (!file || !canvasRef.current) return undefined
-    const url = URL.createObjectURL(file)
-    const image = new Image()
-    image.onload = () => {
-      imageRef.current = image
-      const canvas = canvasRef.current
-      canvas.width = image.naturalWidth
-      canvas.height = image.naturalHeight
-      draw()
+    imageRef.current = null
+    if (!file) return undefined
+
+    let cancelled = false
+    let previewUrl = null
+    const formData = new FormData()
+    formData.append('file', file)
+    axios.post(`${API}/annotations/preview`, formData, {
+      responseType: 'blob',
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    }).then((response) => {
+      if (cancelled) return
+      previewUrl = URL.createObjectURL(response.data)
+      const image = new Image()
+      image.onload = () => {
+        if (cancelled) return
+        imageRef.current = image
+        const canvas = canvasRef.current
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        draw()
+      }
+      image.onerror = () => setError('Görüntü önizlemesi açılamadı')
+      image.src = previewUrl
+    }).catch((err) => {
+      if (!cancelled) setError(err.response?.data?.detail || 'Görüntü önizlemesi hazırlanamadı')
+    })
+
+    return () => {
+      cancelled = true
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
     }
-    image.src = url
-    return () => URL.revokeObjectURL(url)
   }, [file])
 
   const draw = () => {

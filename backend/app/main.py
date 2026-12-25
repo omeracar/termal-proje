@@ -4,11 +4,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.upload import router as upload_router
 from app.api.analyze import router as analyze_router
 from app.api.history import router as history_router
+from app.api.annotations import router as annotations_router
 from app.database import init_database
 
 app = FastAPI(
     title="Termal Kamera - Kayıp Personel Tespiti",
-    description="Klasik termal görüntü analizi, analiz geçmişi ve PDF raporlama prototipi",
+    description="YOLO/klasik termal görüntü analizi, manuel etiketleme, analiz geçmişi ve PDF raporlama prototipi",
     version="0.2.0",
 )
 
@@ -29,6 +30,7 @@ app.add_middleware(
 app.include_router(upload_router)
 app.include_router(analyze_router)
 app.include_router(history_router)
+app.include_router(annotations_router)
 
 
 @app.get("/")

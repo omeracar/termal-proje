@@ -91,14 +91,16 @@ def test_annotation_api_saves_yolo_labels_and_empty_negative_image(http_client, 
     response = http.post(
         "/api/v1/annotations",
         files={"file": ("thermal.png", encoded.tobytes(), "image/png")},
-        data={"boxes": json.dumps([{"x": 20, "y": 20, "w": 30, "h": 50}]), "reviewed": "true"},
+        data={"boxes": json.dumps([{"x": 20, "y": 20, "w": 30, "h": 50}]), "reviewed": "true", "group_id": "session_a"},
     )
     assert response.status_code == 200, response.text
     payload = response.json()
     root = tmp_path / "dataset"
     image_path = root / "images" / "all" / f'{payload["id"]}.png'
     label_path = root / "labels" / "all" / f'{payload["id"]}.txt'
-    assert image_path.exists() and label_path.exists()
+    group_path = root / "groups" / "all" / (payload["id"] + ".txt")
+    assert image_path.exists() and label_path.exists() and group_path.exists()
+    assert group_path.read_text() == "session_a"
     fields = label_path.read_text().strip().split()
     assert fields[0] == "0"
     assert [float(value) for value in fields[1:]] == pytest.approx([0.4375, 0.45, 0.375, 0.5])
@@ -112,6 +114,10 @@ def test_annotation_api_saves_yolo_labels_and_empty_negative_image(http_client, 
     assert empty.json()["negative_image"] is True
     empty_label = root / "labels" / "all" / f'{empty.json()["id"]}.txt'
     assert empty_label.exists() and empty_label.read_text() == ""
+    status = http.get("/api/v1/annotations/status")
+    assert status.status_code == 200
+    assert status.json()["image_count"] == 2
+    assert status.json()["group_count"] == 2
 
 
 def test_annotation_api_rejects_out_of_bounds_box(http_client, tmp_path, monkeypatch):

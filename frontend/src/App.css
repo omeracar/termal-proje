@@ -249,3 +249,6 @@ input[type="file"] {
 .annotation-toolbar span { margin-right: auto; font-weight: 600; }
 .annotation-toolbar button:disabled { opacity: .45; cursor: not-allowed; }
 .annotation-success { color: #86efac; }
+
+.file-picker { margin: 18px 0 10px; }
+.file-picker input { width: 100%; }

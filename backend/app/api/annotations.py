@@ -41,6 +41,23 @@ async def save_annotation(file: UploadFile = File(...), boxes: str = Form(...),
     if image is None:
         raise HTTPException(status_code=400, detail="Görüntü çözülemedi")
     height, width = image.shape[:2]
+    # Match the 8-bit grayscale preprocessing used by inference.
+    if image.ndim == 2:
+        gray = image
+    elif image.ndim == 3 and image.shape[2] == 4:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
+    elif image.ndim == 3 and image.shape[2] == 3:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    else:
+        raise HTTPException(status_code=400, detail="Desteklenmeyen görüntü biçimi")
+    if gray.dtype != np.uint8:
+        values = gray.astype(np.float32)
+        low, high = np.percentile(values, (1, 99))
+        gray = (np.zeros(gray.shape, dtype=np.uint8) if high <= low else
+                np.clip((values - low) * (255.0 / (high - low)), 0, 255).astype(np.uint8))
+    ok, normalized_png = cv2.imencode(".png", gray)
+    if not ok:
+        raise HTTPException(status_code=422, detail="Eğitim görüntüsü hazırlanamadı")
 
     try:
         parsed: List[Dict[str, Any]] = json.loads(boxes)
@@ -67,14 +84,14 @@ async def save_annotation(file: UploadFile = File(...), boxes: str = Form(...),
         raise HTTPException(status_code=422, detail="Yalnızca gözden geçirilmiş görüntüler kaydedilebilir")
 
     root = _dataset_root()
-    image_dir = root / "images" / "train"
-    label_dir = root / "labels" / "train"
+    image_dir = root / "images" / "all"
+    label_dir = root / "labels" / "all"
     image_dir.mkdir(parents=True, exist_ok=True)
     label_dir.mkdir(parents=True, exist_ok=True)
     sample_id = uuid.uuid4().hex
-    image_path = image_dir / f"{sample_id}{extension}"
+    image_path = image_dir / f"{sample_id}.png"
     label_path = label_dir / f"{sample_id}.txt"
-    image_path.write_bytes(contents)
+    image_path.write_bytes(normalized_png.tobytes())
     label_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
     return {
@@ -93,8 +110,8 @@ async def save_annotation(file: UploadFile = File(...), boxes: str = Form(...),
 @router.get("/annotations/status")
 def annotation_status():
     root = _dataset_root()
-    images = root / "images" / "train"
-    labels = root / "labels" / "train"
+    images = root / "images" / "all"
+    labels = root / "labels" / "all"
     image_files = [p for p in images.glob("*") if p.is_file()] if images.exists() else []
     label_files = list(labels.glob("*.txt")) if labels.exists() else []
     return {

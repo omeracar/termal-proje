@@ -203,3 +203,43 @@ Kullanılan gerçek termal kamera veri setleri (aşağıdaki bağlantılar ve li
 Bu bir araştırma prototipidir; tıbbi cihaz ya da doğrulanmış bir arama-kurtarma yaşam algılayıcısı değildir. Çıktısı, kurtarma, triyaj ya da yaşam/ölüm kararlarında asla tek dayanak olarak kullanılmamalıdır. İnsan denetimi ve bağımsız kurtarma prosedürleri vazgeçilmezdir.
 
 API belgeleri: `http://localhost:8000/docs`
+
+## YOLO kişi tespiti ve manuel termal etiketleme
+
+Bu geliştirme dalında tek görüntü analizi için YOLO tabanlı kişi dedektörü eklendi. Video analiz hattı şimdilik mevcut klasik takip yöntemini kullanır.
+
+### Kurulum ve çalışma
+
+Backend ortamında:
+```bash
+cd backend
+pip install -r requirements.txt
+cp .env.example .env  # mevcut .env dosyanız varsa üzerine yazmayın; YOLO satırlarını ekleyin
+uvicorn app.main:app --reload
+```
+
+İlk YOLO çalıştırmasında YOLO_MODEL ile belirtilen ağırlıklar yerelde yoksa Ultralytics bunları indirebilir. Varsayılan yolo11n.pt, COCO üzerinde eğitilmiş genel amaçlı bir başlangıç ağırlığıdır; termal görüntüler üzerinde eğitilmiş değildir. Dolayısıyla termal görüntülerde sonuçlar zayıf olabilir. Model yüklenemezse API klasik dedektöre geri döner ve yanıtta detection_warning alanı görünür. DETECTOR_BACKEND=classical ile klasik dedektör seçilebilir.
+
+### Elle kutu çizme
+
+1. React arayüzünde bir JPG/PNG/TIFF/BMP görüntüsü seçin.
+2. Etiketleme / YOLO eğitimi sekmesine geçin.
+3. Her kişinin çevresine fareyle sürükleyerek kutu çizin. Kutunun içine tıklayıp seçin; Delete ile silin.
+4. İnsan bulunmayan ama kontrol edilmiş görüntüyü sıfır kutuyla kaydedin (negatif örnek).
+5. Etiketleri kaydet ile görüntü ve etiketleri backend'e gönderin.
+
+POST /api/v1/annotations görüntüyü inference hattıyla aynı 8-bit gri seviye gösterimine dönüştürür; koordinatları normalize edilmiş YOLO biçiminde class x_center y_center width height olarak kaydeder. Kaynak veri data/yolo_dataset/images/all ve labels/all altında tutulur. Bu klasör Git'e eklenmez. GET /api/v1/annotations/status etiketli örnek sayısını verir.
+
+### YOLO modelini termal veriye uyarlama
+
+Yeterli ve çeşitli görüntü etiketlendikten sonra:
+```bash
+cd backend
+python scripts/train_yolo.py --model yolo11n.pt --epochs 100 --imgsz 640 --batch 8
+```
+
+Betik sabit seed ile train/validation ayrımı yapar, veri YAML dosyasını üretir ve fine-tuning başlatır. En iyi ağırlık varsayılan olarak backend/runs/yolo/thermal-person/weights/best.pt altında oluşur. Sonra .env içinde YOLO_MODEL=runs/yolo/thermal-person/weights/best.pt ve DETECTOR_BACKEND=yolo değerlerini kullanıp backend'i yeniden başlatın.
+
+Eğitim/validation verisi küçükse metrikler güvenilir olmaz; aynı sahnenin ardışık karelerini train ve validation'a dağıtmak veri sızıntısı yaratabilir. Mümkünse ayrımı kayıt/sahne bazında yapın ve ayrı bir test kümesi tutun.
+
+Önemli: Kutuları çizmek modeli anında öğretmez. Önce yeterli etiket birikir, ardından eğitim betiği çalıştırılır. COCO başlangıç modeli ve ince ayar sonrası model için Precision, Recall, F1 ve IoU tabanlı bağımsız termal test gerekir. Bu prototip tıbbi veya arama-kurtarma yaşam/ölüm kararı için tek başına kullanılamaz.

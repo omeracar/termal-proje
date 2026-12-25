@@ -79,6 +79,10 @@ export default function AnnotationPanel({ file }) {
       ctx.fillStyle = index === selected ? '#facc15' : '#22c55e'
       ctx.font = `${Math.max(14, canvas.width / 45)}px sans-serif`
       ctx.fillText(`Person ${index + 1}`, box.x + 3, Math.max(16, box.y - 5))
+      if (index === selected) {
+        const handle = Math.max(8, canvas.width / 100)
+        ctx.fillRect(box.x + box.w - handle / 2, box.y + box.h - handle / 2, handle, handle)
+      }
     })
     if (dragRef.current?.current) {
       const d = dragRef.current
@@ -106,11 +110,16 @@ export default function AnnotationPanel({ file }) {
     const p = point(event)
     const hit = boxes.findIndex((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h)
     if (hit >= 0) {
+      const box = boxes[hit]
+      const handle = Math.max(10, canvasRef.current.width / 80)
+      const resize = p.x >= box.x + box.w - handle && p.y >= box.y + box.h - handle
       setSelected(hit)
+      dragRef.current = { mode: resize ? 'resize' : 'move', index: hit, start: p, current: p, original: { ...box } }
+      event.currentTarget.setPointerCapture(event.pointerId)
       return
     }
     setSelected(-1)
-    dragRef.current = { x: p.x, y: p.y, current: p }
+    dragRef.current = { mode: 'draw', x: p.x, y: p.y, current: p }
     event.currentTarget.setPointerCapture(event.pointerId)
     draw()
   }
@@ -124,12 +133,27 @@ export default function AnnotationPanel({ file }) {
   const onPointerUp = () => {
     if (!dragRef.current) return
     const d = dragRef.current
-    const x = Math.min(d.x, d.current.x)
-    const y = Math.min(d.y, d.current.y)
-    const w = Math.abs(d.current.x - d.x)
-    const h = Math.abs(d.current.y - d.y)
     dragRef.current = null
-    if (w >= 4 && h >= 4) setBoxes((old) => [...old, { x, y, w, h }])
+    if (d.mode === 'draw') {
+      const x = Math.min(d.x, d.current.x)
+      const y = Math.min(d.y, d.current.y)
+      const w = Math.abs(d.current.x - d.x)
+      const h = Math.abs(d.current.y - d.y)
+      if (w >= 4 && h >= 4) setBoxes((old) => [...old, { x, y, w, h }])
+      return
+    }
+    const dx = d.current.x - d.start.x
+    const dy = d.current.y - d.start.y
+    const canvas = canvasRef.current
+    setBoxes((old) => old.map((box, index) => {
+      if (index !== d.index) return box
+      if (d.mode === 'move') return { ...d.original,
+        x: Math.max(0, Math.min(canvas.width - d.original.w, d.original.x + dx)),
+        y: Math.max(0, Math.min(canvas.height - d.original.h, d.original.y + dy)) }
+      return { ...d.original,
+        w: Math.max(4, Math.min(canvas.width - d.original.x, d.original.w + dx)),
+        h: Math.max(4, Math.min(canvas.height - d.original.y, d.original.h + dy)) }
+    }))
   }
 
   const removeSelected = () => {
@@ -175,7 +199,7 @@ export default function AnnotationPanel({ file }) {
   return (
     <section className="annotation-panel">
       <h3>Manuel kişi etiketleme</h3>
-      <p>Her kişinin çevresine sürükleyerek kutu çizin. Kutuyu seçmek için içine tıklayın; Delete ile silin. İnsan olmayan görüntüyü boş kutuyla kaydedebilirsiniz.</p>
+      <p>Her kişinin çevresine sürükleyerek kutu çizin. Kutuyu sürükleyerek taşıyın; sağ alt köşesindeki tutamacı sürükleyerek boyutunu değiştirin. Delete ile silin. İnsan olmayan görüntüyü boş kutuyla kaydedebilirsiniz.</p>
       <canvas ref={canvasRef} className="annotation-canvas"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerUp} />

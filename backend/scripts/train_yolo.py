@@ -3,6 +3,7 @@
 Run from backend/: python scripts/train_yolo.py --model yolo11n.pt --epochs 100
 """
 import argparse
+import os
 import random
 import shutil
 from pathlib import Path
@@ -25,7 +26,10 @@ def main():
     except ImportError as exc:
         raise SystemExit("Ultralytics eksik. Önce: pip install -r requirements.txt") from exc
 
-    root = Path(__file__).resolve().parents[2] / "data" / "yolo_dataset"
+    configured_root = Path(os.getenv("YOLO_DATASET_DIR", "data/yolo_dataset"))
+    root = configured_root if configured_root.is_absolute() else Path(__file__).resolve().parents[2] / configured_root
+    if not 0.0 < args.val_ratio < 1.0:
+        raise SystemExit("--val-ratio 0 ile 1 arasında olmalı.")
     source_images = root / "images" / "all"
     source_labels = root / "labels" / "all"
     images = sorted(p for p in source_images.glob("*") if p.suffix.lower() in

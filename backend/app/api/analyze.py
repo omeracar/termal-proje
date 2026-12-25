@@ -95,7 +95,8 @@ async def analyze_image(file: UploadFile = File(...), raw_offset: Optional[float
                           "message": "Tek bir görüntüyle zamansal solunum sinyali analizi yapılamaz."})
     result_data = {
         "image_shape": list(image.shape), "method": method,
-        "detection_semantics": "thermal_candidate_regions_not_confirmed_people",
+        "detection_semantics": "model_person_detections_requiring_thermal_validation",
+        "detection_warning": processor.backend_warning or ("YOLO COCO başlangıç ağırlıkları termal görüntüler için özel eğitilmemiştir; sonuçları doğrulayın." if processor.active_backend == "yolo" else None),
         "candidates": candidates, "temperature_analysis": measurements,
         "temperature_unit": "degC" if temp_map is not None else "DN",
         "temperature_warning": (

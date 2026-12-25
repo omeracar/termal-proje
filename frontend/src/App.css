@@ -254,3 +254,6 @@ input[type="file"] {
 .file-picker input { width: 100%; }
 
 .dataset-status { color: #7dd3fc; font-weight: 600; }
+
+.annotation-group { display: grid; gap: 6px; max-width: 420px; margin: 12px 0; color: #cbd5e1; }
+.annotation-group input { padding: 9px 10px; border: 1px solid #475569; border-radius: 6px; background: #0f172a; color: #f8fafc; font: inherit; }

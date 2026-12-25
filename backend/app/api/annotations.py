@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 import cv2
 import numpy as np
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 
 router = APIRouter(prefix="/api/v1", tags=["Annotations"])
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
@@ -20,6 +21,38 @@ def _dataset_root() -> Path:
     if not root.is_absolute():
         root = Path(__file__).resolve().parents[3] / root
     return root
+
+
+
+@router.post("/annotations/preview")
+async def annotation_preview(file: UploadFile = File(...)):
+    """Return a normalized PNG preview; also supports TIFF files browsers cannot display."""
+    extension = Path(file.filename or "").suffix.lower()
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Desteklenmeyen görüntü uzantısı")
+    contents = await file.read(MAX_IMAGE_BYTES + 1)
+    if len(contents) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="En büyük görüntü boyutu 25 MB")
+    image = cv2.imdecode(np.frombuffer(contents, np.uint8), cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise HTTPException(status_code=400, detail="Görüntü çözülemedi")
+    if image.ndim == 2:
+        gray = image
+    elif image.ndim == 3 and image.shape[2] == 4:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
+    elif image.ndim == 3 and image.shape[2] == 3:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    else:
+        raise HTTPException(status_code=400, detail="Desteklenmeyen görüntü biçimi")
+    if gray.dtype != np.uint8:
+        values = gray.astype(np.float32)
+        low, high = np.percentile(values, (1, 99))
+        gray = (np.zeros(gray.shape, dtype=np.uint8) if high <= low else
+                np.clip((values - low) * (255.0 / (high - low)), 0, 255).astype(np.uint8))
+    ok, encoded = cv2.imencode(".png", gray)
+    if not ok:
+        raise HTTPException(status_code=422, detail="Önizleme görüntüsü hazırlanamadı")
+    return Response(content=encoded.tobytes(), media_type="image/png")
 
 
 @router.post("/annotations")

@@ -86,10 +86,21 @@ export default function AnnotationPanel({ file }) {
     })
     if (dragRef.current?.current) {
       const d = dragRef.current
+      let preview
+      if (d.mode === 'draw') {
+        preview = { x: Math.min(d.x, d.current.x), y: Math.min(d.y, d.current.y),
+          w: Math.abs(d.current.x - d.x), h: Math.abs(d.current.y - d.y) }
+      } else {
+        const dx = d.current.x - d.start.x
+        const dy = d.current.y - d.start.y
+        preview = d.mode === 'move'
+          ? { ...d.original, x: Math.max(0, Math.min(canvas.width - d.original.w, d.original.x + dx)), y: Math.max(0, Math.min(canvas.height - d.original.h, d.original.y + dy)) }
+          : { ...d.original, w: Math.max(4, Math.min(canvas.width - d.original.x, d.original.w + dx)), h: Math.max(4, Math.min(canvas.height - d.original.y, d.original.h + dy)) }
+      }
       ctx.strokeStyle = '#38bdf8'
       ctx.lineWidth = Math.max(2, canvas.width / 400)
       ctx.setLineDash([8, 5])
-      ctx.strokeRect(d.x, d.y, d.current.x - d.x, d.current.y - d.y)
+      ctx.strokeRect(preview.x, preview.y, preview.w, preview.h)
       ctx.setLineDash([])
     }
   }

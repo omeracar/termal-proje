@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import cv2
+from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.services.classical_detector import LEGACY_PARAMS, ClassicalPersonDetector  # noqa: E402
@@ -105,6 +106,7 @@ def read_yolo_truth(label_path: Path, width: int, height: int):
 
 
 def main():
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--images", help="JSON etiketleriyle kullanılacak görüntü klasörü")
     parser.add_argument("--truth", help="Piksel xywh kutularını içeren ground_truth.json")

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
 import './App.css'
+import AnnotationPanel from './AnnotationPanel'
 
 const API = 'http://localhost:8000/api/v1'
 
@@ -38,6 +39,7 @@ function App() {
   const [selectedRecord, setSelectedRecord] = useState(null)
   const [rawOffset, setRawOffset] = useState('')
   const [rawScale, setRawScale] = useState('')
+  const [activeTab, setActiveTab] = useState('analysis')
   const isVideo = Boolean(file && /\.(mp4|avi|mov|mkv)$/i.test(file.name))
 
   const loadHistory = async () => {
@@ -121,6 +123,11 @@ function App() {
     <div className="container">
       <h1>Termal Kamera Analiz Sistemi</h1>
       <p className="subtitle">Kayıp Personel Aday Bölgesi Tespiti ve Termal Analiz</p>
+      <nav className="app-tabs">
+        <button className={activeTab === 'analysis' ? 'tab active' : 'tab'} onClick={() => setActiveTab('analysis')}>Analiz</button>
+        <button className={activeTab === 'annotation' ? 'tab active' : 'tab'} onClick={() => setActiveTab('annotation')}>Etiketleme / YOLO eğitimi</button>
+      </nav>
+      {activeTab === 'analysis' ? <>
       <div className="upload-box">
         <input type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.bmp,.mp4,.avi,.mov,.mkv,image/*,video/*" onChange={handleFileChange} />
         {file && !isVideo && (
@@ -151,7 +158,7 @@ function App() {
             <p><strong>Boyut:</strong> {result.image_shape?.join(' × ')}</p>
             <p><strong>Yöntem:</strong> {result.method}</p>
             <p className="person-count"><strong>Aday bölge sayısı:</strong> {result.candidate_count}</p>
-            <p className="warning">Bunlar doğrulanmış insan tespiti değil, klasik görüntü işlemeyle bulunan aday bölgelerdir.</p>
+            <p className="warning">YOLO veya klasik görüntü işlemeyle bulunan adaylardır; termal veride başarım etiketli test kümesiyle doğrulanmalıdır.</p>
             {result.annotated_image && <div className="annotated"><img src={result.annotated_image} alt="Aday bölgelerin işaretlendiği sonuç görüntüsü" /></div>}
             {candidates.map((p, i) => <p key={i}>Aday {i + 1}: x={p.x}, y={p.y}, w={p.w}, h={p.h}; skor={p.score}</p>)}
             <h4>Sıcaklık / Piksel Yoğunluğu Analizi</h4>
@@ -212,6 +219,8 @@ function App() {
           </>}
         </div>
       )}
+
+      </> : <AnnotationPanel file={file && !isVideo ? file : null} />}
 
       <section className="history-panel">
         <div className="history-heading">

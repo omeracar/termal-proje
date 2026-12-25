@@ -12,6 +12,18 @@ export default function AnnotationPanel({ file }) {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [datasetStatus, setDatasetStatus] = useState(null)
+
+  const loadDatasetStatus = async () => {
+    try {
+      const response = await axios.get(`${API}/annotations/status`)
+      setDatasetStatus(response.data)
+    } catch {
+      setDatasetStatus(null)
+    }
+  }
+
+  useEffect(() => { loadDatasetStatus() }, [])
 
   useEffect(() => {
     setBoxes([])
@@ -129,6 +141,7 @@ export default function AnnotationPanel({ file }) {
         timeout: 60000,
       })
       setMessage(`Kaydedildi: ${response.data.person_boxes} kişi kutusu. Örnek ID: ${response.data.id}`)
+      await loadDatasetStatus()
     } catch (err) {
       setError(err.response?.data?.detail || 'Etiket kaydedilemedi')
     } finally {
@@ -145,6 +158,7 @@ export default function AnnotationPanel({ file }) {
       <canvas ref={canvasRef} className="annotation-canvas"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerUp} />
+      {datasetStatus && <p className="dataset-status">Eğitim havuzu: {datasetStatus.image_count} görüntü / {datasetStatus.label_count} etiket dosyası</p>}
       <div className="annotation-toolbar">
         <span>{boxes.length} kişi kutusu</span>
         <button type="button" className="refresh-btn" onClick={removeSelected} disabled={selected < 0}>Seçili kutuyu sil</button>

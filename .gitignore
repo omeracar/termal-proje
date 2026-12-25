@@ -41,3 +41,7 @@ logs/
 *.db
 *.sqlite
 *.sqlite3
+
+# YOLO annotation dataset and training artifacts
+data/yolo_dataset/
+backend/runs/

@@ -243,3 +243,19 @@ Betik sabit seed ile train/validation ayrımı yapar, veri YAML dosyasını üre
 Eğitim/validation verisi küçükse metrikler güvenilir olmaz; aynı sahnenin ardışık karelerini train ve validation'a dağıtmak veri sızıntısı yaratabilir. Kayıt/sahne bazlı ayrım betik tarafından `group_id` üzerinden yapılır; en az iki farklı kaynak grubu gerekir. Ayrıca model seçimi için eğitimde kullanılmayan ayrı bir test kümesi tutun.
 
 Önemli: Kutuları çizmek modeli anında öğretmez. Önce yeterli etiket birikir, ardından eğitim betiği çalıştırılır. COCO başlangıç modeli ve ince ayar sonrası model için Precision, Recall, F1 ve IoU tabanlı bağımsız termal test gerekir. Bu prototip tıbbi veya arama-kurtarma yaşam/ölüm kararı için tek başına kullanılamaz.
+
+### Etiketli kümede Precision / Recall / F1 ölçümü
+
+Eğitim betiği `val` ayrımını hazırladıktan sonra backend klasöründen:
+
+```bash
+python scripts/evaluate_detector.py --dataset ../data/yolo_dataset --split val --backend yolo --vis ../data/yolo_eval
+```
+
+Klasik dedektörle aynı kümede karşılaştırma:
+
+```bash
+python scripts/evaluate_detector.py --dataset ../data/yolo_dataset --split val --backend classical --vis ../data/classical_eval
+```
+
+Eski klasik parametrelerle A/B testi için `--legacy` eklenebilir. Betik ayrıca eski `ground_truth.json` formatını `--images` ve `--truth` ile destekler. Gerçek genelleme başarımı için validation sırasında kullanılmayan ayrı bir test kümesi saklayın; eğitimde kullanılan görüntülerdeki metrikler başarı göstergesi olarak sunulmamalıdır.

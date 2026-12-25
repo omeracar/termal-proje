@@ -58,9 +58,10 @@ def main():
         raise SystemExit("Train/validation ayrımı için en az iki farklı group_id gerekli. Aynı kayıt/klipten gelen karelere aynı group_id verin; farklı kayıtları ayırın.")
     random.Random(args.seed).shuffle(group_names)
     val_group_count = max(1, round(len(group_names) * args.val_ratio))
-    val_groups = set(group_names[:val_group_count])
+    val_groups = group_names[:val_group_count]
+    training_groups = group_names[val_group_count:]
     val_images = [image for group in val_groups for image in groups[group]]
-    training_images = [image for group in group_names if group not in val_groups for image in groups[group]]
+    training_images = [image for group in training_groups for image in groups[group]]
     if not training_images or not val_images:
         raise SystemExit("Train/validation kümesi boş; daha fazla kaynak grup ekleyin veya val-ratio değerini ayarlayın.")
 

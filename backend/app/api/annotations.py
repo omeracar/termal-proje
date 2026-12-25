@@ -1,6 +1,7 @@
 """Manual bounding-box annotation collection for YOLO training."""
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List
@@ -57,7 +58,7 @@ async def annotation_preview(file: UploadFile = File(...)):
 
 @router.post("/annotations")
 async def save_annotation(file: UploadFile = File(...), boxes: str = Form(...),
-                          reviewed: bool = Form(True)):
+                          reviewed: bool = Form(True), group_id: str = Form("")):
     """Save one reviewed image and its person boxes in YOLO txt format.
 
     Each input box is pixel-space {x, y, w, h}. Empty boxes are valid reviewed
@@ -116,16 +117,24 @@ async def save_annotation(file: UploadFile = File(...), boxes: str = Form(...),
     if not reviewed:
         raise HTTPException(status_code=422, detail="Yalnızca gözden geçirilmiş görüntüler kaydedilebilir")
 
+    group_id = group_id.strip()
+    if group_id and (len(group_id) > 64 or not re.fullmatch(r"[A-Za-z0-9_-]+", group_id)):
+        raise HTTPException(status_code=422, detail="Grup kimliği 64 karakteri aşmamalı; yalnızca harf, sayı, _ ve - kullanılmalı")
+
     root = _dataset_root()
     image_dir = root / "images" / "all"
     label_dir = root / "labels" / "all"
+    group_dir = root / "groups" / "all"
     image_dir.mkdir(parents=True, exist_ok=True)
     label_dir.mkdir(parents=True, exist_ok=True)
+    group_dir.mkdir(parents=True, exist_ok=True)
     sample_id = uuid.uuid4().hex
     image_path = image_dir / f"{sample_id}.png"
     label_path = label_dir / f"{sample_id}.txt"
+    group_path = group_dir / f"{sample_id}.txt"
     image_path.write_bytes(normalized_png.tobytes())
     label_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    group_path.write_text(group_id or sample_id, encoding="utf-8")
 
     return {
         "id": sample_id,
@@ -134,6 +143,7 @@ async def save_annotation(file: UploadFile = File(...), boxes: str = Form(...),
         "image_height": height,
         "person_boxes": len(parsed),
         "negative_image": len(parsed) == 0,
+        "group_id": group_id or sample_id,
         "image_path": str(image_path),
         "label_path": str(label_path),
         "message": "Etiket kaydedildi; YOLO eğitim kümesine eklendi.",
@@ -147,9 +157,12 @@ def annotation_status():
     labels = root / "labels" / "all"
     image_files = [p for p in images.glob("*") if p.is_file()] if images.exists() else []
     label_files = list(labels.glob("*.txt")) if labels.exists() else []
+    groups = root / "groups" / "all"
+    group_files = list(groups.glob("*.txt")) if groups.exists() else []
     return {
         "image_count": len(image_files),
         "label_count": len(label_files),
+        "group_count": len({p.read_text(encoding="utf-8").strip() for p in group_files}),
         "dataset_dir": str(root),
         "training_ready": len(image_files) >= 2 and len(label_files) == len(image_files),
         "note": "Eğitim için daha geniş ve çeşitli bir termal görüntü kümesi önerilir.",
